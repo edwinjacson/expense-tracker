@@ -28,18 +28,21 @@ RUN useradd --create-home --uid 10001 appuser \
 # Copy only the application package into the image.
 COPY expense_tracker ./expense_tracker
 
-# Every later instruction, and the running app, uses this non-root user.
-USER appuser
+# Start-up script: fixes ownership of the data folder (hosts like Railway mount volumes as root),
+# then drops to appuser. There is no USER line, because the script needs root for that one
+# chown. The app itself always runs as appuser.
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-# The database lives here, so it survives container rebuilds.
-VOLUME ["/data"]
+# The database lives in /data. Mount a volume there (docker run -v, Compose, or a Railway volume)
+# so it survives redeploys. There is no VOLUME instruction, because Railway does not support it.
 
-# Documents the port the app listens on.
+# Documents the default port. Platforms that set $PORT (Railway) override it.
 EXPOSE 8000
 
 # Docker runs this periodically and marks the container unhealthy if the app stops answering.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status == 200 else 1)"
+    CMD python -c "import os,urllib.request,sys; p=os.environ.get('PORT') or os.environ.get('EXPENSE_TRACKER_PORT','8000'); sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{p}/api/health', timeout=2).status == 200 else 1)"
 
-# Start the web server.
+# Start the web server through the start-up script.
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["python", "-m", "expense_tracker", "serve"]

@@ -78,6 +78,14 @@ GitHub Actions (`.github/workflows/python-app.yml`) also publishes automatically
 
 Bump `version` in `pyproject.toml` and `expense_tracker/__init__.py` before each release so tags do not overwrite each other.
 
+## Deploy on Railway
+
+1. New service → **Docker Image** → `edwinjacson/expense-tracker:latest`.
+2. Add a **Volume** to the service with mount path `/data`, so the database survives redeploys.
+3. Under Networking, generate a domain. Railway sets `$PORT` and the app listens on it.
+
+Railway mounts volumes owned by root. `docker-entrypoint.sh` gives `/data` to `appuser` at start-up and then drops root, so the app never runs as root. Without that step SQLite fails with `unable to open database file`.
+
 ## Run the tests
 
 ```bash
