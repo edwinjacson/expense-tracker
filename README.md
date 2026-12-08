@@ -74,6 +74,8 @@ Publish a new version (log in once with `docker login`):
 ./scripts/push-dockerhub.ps1 -Platforms linux/amd64,linux/arm64 # multi-arch build with buildx
 ```
 
+GitHub Actions (`.github/workflows/python-app.yml`) also publishes automatically: every push to `main` that passes the tests pushes `<version>` and `latest` for amd64 and arm64, and a `v1.2.3` git tag pushes `1.2.3` and `1.2`. It needs the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+
 Bump `version` in `pyproject.toml` and `expense_tracker/__init__.py` before each release so tags do not overwrite each other.
 
 ## Run the tests
