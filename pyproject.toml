@@ -1,0 +1,24 @@
+# Build and packaging metadata. Read by pip and build tools.
+[build-system]  # tells pip how to build this project
+requires = ["setuptools>=68"]  # the build tool needed before the project itself can be built
+build-backend = "setuptools.build_meta"  # the Python function pip calls to do the build
+
+[project]  # core metadata
+name = "expense-tracker"  # the distribution name used by pip
+version = "1.0.0"  # keep in sync with expense_tracker/__init__.py
+description = "A command-line expense tracker backed by SQLite."  # one-line summary
+requires-python = ">=3.10"  # refuse to install on older Pythons, since the code uses 3.10+ syntax
+dependencies = []  # no third-party runtime dependencies; only the standard library is used
+
+[project.optional-dependencies]  # extras you can opt into with pip install -e ".[dev]"
+dev = ["pytest>=8"]  # testing tools for developers
+
+[project.scripts]  # creates an `expense-tracker` command on the PATH after installing
+expense-tracker = "expense_tracker.cli:main"  # runs main() from expense_tracker/cli.py
+
+[tool.setuptools.package-data]  # include the web UI files when the package is built or installed
+expense_tracker = ["static/*"]  # every file in expense_tracker/static goes into the package
+
+[tool.pytest.ini_options]  # pytest settings
+testpaths = ["tests"]  # look for tests only in the tests folder
+pythonpath = ["."]  # add the project root to sys.path so `import expense_tracker` works with plain `pytest`, not only `python -m pytest`
