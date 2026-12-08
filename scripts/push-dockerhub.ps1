@@ -18,7 +18,7 @@ param(
     [string]$Platforms = ""
 )
 
-$ErrorActionPreference = "Stop"
+# Not "Stop": Windows PowerShell 5.1 treats docker progress on stderr as an error. Failures are caught via $LASTEXITCODE below.
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
