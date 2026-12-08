@@ -10,3 +10,6 @@ tests
 *.zip
 .DS_Store
 docker-compose.yml
+scripts
+README.md
+.github

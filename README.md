@@ -56,6 +56,26 @@ docker build -t expense-tracker .
 docker run --rm -p 127.0.0.1:8000:8000 -v expense-data:/data expense-tracker
 ```
 
+## Docker Hub
+
+The image is published as [`edwinjacson/expense-tracker`](https://hub.docker.com/r/edwinjacson/expense-tracker), tagged with the version from `pyproject.toml` and `latest`.
+
+Run it without cloning anything:
+
+```bash
+docker run -d --name expense-tracker -p 127.0.0.1:8000:8000 -v expense-data:/data edwinjacson/expense-tracker:latest
+```
+
+Publish a new version (log in once with `docker login`):
+
+```powershell
+./scripts/push-dockerhub.ps1                                   # version from pyproject.toml, plus latest
+./scripts/push-dockerhub.ps1 -Version 1.1.0                     # explicit version
+./scripts/push-dockerhub.ps1 -Platforms linux/amd64,linux/arm64 # multi-arch build with buildx
+```
+
+Bump `version` in `pyproject.toml` and `expense_tracker/__init__.py` before each release so tags do not overwrite each other.
+
 ## Run the tests
 
 ```bash

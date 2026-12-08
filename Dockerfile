@@ -1,6 +1,15 @@
 # Small official Python base image. No pip installs are needed because the app uses only the standard library.
 FROM python:3.12-slim
 
+# Version passed in at build time by scripts/push-dockerhub.ps1 (defaults to "dev" for local builds).
+ARG VERSION=dev
+
+# Standard OCI labels. Docker Hub and `docker inspect` show these.
+LABEL org.opencontainers.image.title="expense-tracker" \
+      org.opencontainers.image.description="Expense tracker with a web UI and JSON API, backed by SQLite." \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.url="https://hub.docker.com/r/edwinjacson/expense-tracker"
+
 # Environment variables read by the app. ENV also makes them visible to anyone who inspects the image.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
