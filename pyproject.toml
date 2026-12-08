@@ -16,6 +16,9 @@ dev = ["pytest>=8"]  # testing tools for developers
 [project.scripts]  # creates an `expense-tracker` command on the PATH after installing
 expense-tracker = "expense_tracker.cli:main"  # runs main() from expense_tracker/cli.py
 
+[tool.setuptools.package-data]  # include the web UI files when the package is built or installed
+expense_tracker = ["static/*"]  # every file in expense_tracker/static goes into the package
+
 [tool.pytest.ini_options]  # pytest settings
 testpaths = ["tests"]  # look for tests only in the tests folder
 pythonpath = ["."]  # add the project root to sys.path so `import expense_tracker` works with plain `pytest`, not only `python -m pytest`

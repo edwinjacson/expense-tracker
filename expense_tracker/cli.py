@@ -15,9 +15,14 @@ from pathlib import Path  # OS-independent file paths
 from expense_tracker.models import CATEGORIES  # allowed category names, used to limit CLI choices
 from expense_tracker.service import ExpenseService  # the business layer every command goes through
 from expense_tracker.storage import ExpenseRepository  # the database layer, opened inside main()
+from expense_tracker.web import serve  # starts the local web UI and JSON API
 
 DB_ENV_VAR = "EXPENSE_TRACKER_DB"  # environment variable that lets users choose a different database file
 DEFAULT_DB_PATH = Path.home() / ".expense_tracker" / "expenses.db"  # default location in the user's home folder; / joins path parts
+HOST_ENV_VAR = "EXPENSE_TRACKER_HOST"  # environment variable for the address the web server listens on
+PORT_ENV_VAR = "EXPENSE_TRACKER_PORT"  # environment variable for the port the web server listens on
+DEFAULT_HOST = "127.0.0.1"  # local-only by default; Docker sets 0.0.0.0 so the container port can be published
+DEFAULT_PORT = 8000  # the port used when neither --port nor the environment variable is given
 
 EXIT_OK = 0  # success
 EXIT_FAILURE = 1  # unexpected problem, such as the database being unavailable
@@ -60,6 +65,10 @@ def build_parser() -> argparse.ArgumentParser:  # creates the full command-line 
     summary = subparsers.add_parser("summary", help="totals per category for one month")  # the 'summary' subcommand
     summary.add_argument("--year", type=int, default=date.today().year, help="year, default: this year")  # default is the current year
     summary.add_argument("--month", type=int, default=date.today().month, help="month 1-12, default: this month")  # default is the current month
+
+    serve_cmd = subparsers.add_parser("serve", help="start the web UI in your browser")  # the 'serve' subcommand
+    serve_cmd.add_argument("--host", default=None, help=f"address to listen on (default: ${HOST_ENV_VAR} or {DEFAULT_HOST})")  # None means "use the env var or default"
+    serve_cmd.add_argument("--port", type=int, default=None, help=f"port to listen on (default: ${PORT_ENV_VAR} or {DEFAULT_PORT})")  # None means "use the env var or default"
     return parser  # hand the finished parser back to main()
 
 
@@ -67,6 +76,14 @@ def resolve_db_path() -> Path:  # decide which database file to use
     """Use $EXPENSE_TRACKER_DB when it is set, otherwise the default path."""  # docstring
     override = os.environ.get(DB_ENV_VAR)  # returns None when the variable is not set
     return Path(override).expanduser() if override else DEFAULT_DB_PATH  # expanduser turns '~' into the home folder
+
+
+def cmd_serve(args: argparse.Namespace) -> int:  # handler for 'serve'; it does not use the service, the server opens its own connections
+    """Start the web server using the flags, then the environment, then the defaults."""  # docstring
+    host = args.host or os.environ.get(HOST_ENV_VAR, DEFAULT_HOST)  # command-line flag first, then env var, then default
+    port = args.port if args.port is not None else int(os.environ.get(PORT_ENV_VAR, DEFAULT_PORT))  # int() turns env text into a number
+    serve(host, port, resolve_db_path())  # blocks until the user presses Ctrl+C
+    return EXIT_OK  # success after a clean shutdown
 
 
 def cmd_add(service: ExpenseService, args: argparse.Namespace) -> int:  # handler for 'add'
@@ -142,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:  # entry point; returns an exit 
         format="%(levelname)s %(name)s: %(message)s",  # line format, e.g. 'INFO expense_tracker.storage: Saved expense id=3'
     )
     try:  # catch expected failures and turn them into friendly messages
+        if args.command == "serve":  # the server manages its own database connections, so handle it before opening one here
+            return cmd_serve(args)  # start the web UI
         with ExpenseRepository(resolve_db_path()) as repo:  # open the database; the with block closes it automatically
             service = ExpenseService(repo)  # build the service on top of the open repository
             return COMMANDS[args.command](service, args)  # look up the right handler by name and run it

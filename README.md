@@ -16,6 +16,46 @@ expense-tracker delete 1
 
 Set `EXPENSE_TRACKER_DB` to choose the database file. The default is `~/.expense_tracker/expenses.db`.
 
+## Web UI
+
+Start the browser interface:
+
+```bash
+expense-tracker serve                # then open http://127.0.0.1:8000
+expense-tracker serve --port 9000    # choose another port
+```
+
+The UI and JSON API use only the Python standard library, so there is nothing extra to install.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | The web UI |
+| GET | `/api/expenses?start=&end=&category=` | List expenses and their total |
+| POST | `/api/expenses` | Add an expense: `{"amount", "category", "description", "spent_on"?}` |
+| DELETE | `/api/expenses/<id>` | Delete an expense |
+| GET | `/api/summary?year=&month=` | Totals per category for one month |
+| GET | `/api/categories` | Allowed categories |
+| GET | `/api/health` | Health check |
+
+## Run with Docker
+
+Requires Docker Desktop (or any Docker engine with Compose).
+
+```bash
+docker compose up --build            # build the image and start the app
+# open http://localhost:8000
+docker compose down                  # stop it; your data stays in the named volume
+```
+
+The app listens on `0.0.0.0` inside the container, and `docker-compose.yml` publishes it only on `127.0.0.1`, so it is reachable from your computer but not from your network. Data lives in the `expense-data` volume at `/data/expenses.db`.
+
+To run without Compose:
+
+```bash
+docker build -t expense-tracker .
+docker run --rm -p 127.0.0.1:8000:8000 -v expense-data:/data expense-tracker
+```
+
 ## Run the tests
 
 ```bash

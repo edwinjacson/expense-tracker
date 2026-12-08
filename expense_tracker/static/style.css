@@ -1,0 +1,98 @@
+/* Colour palette: change these variables to restyle the whole page */
+:root {
+  --bg: #f5f6f8;  /* page background */
+  --card: #ffffff;  /* card background */
+  --text: #1d2433;  /* main text colour */
+  --muted: #6b7280;  /* labels and secondary text */
+  --accent: #2563eb;  /* primary button colour */
+  --danger: #dc2626;  /* delete button colour */
+  --border: #e5e7eb;  /* thin lines between items */
+}
+
+* { box-sizing: border-box; }  /* padding and border are included in an element's width */
+
+body {
+  margin: 0;  /* remove the browser's default margin */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;  /* use the system font */
+  background: var(--bg);  /* page colour */
+  color: var(--text);  /* default text colour */
+}
+
+header {
+  display: flex;  /* place children side by side */
+  justify-content: space-between;  /* push the title and the month picker apart */
+  align-items: center;  /* vertically centre them */
+  padding: 1rem 1.5rem;  /* inner spacing */
+  background: var(--card);  /* white bar */
+  border-bottom: 1px solid var(--border);  /* line under the header */
+}
+
+h1 { font-size: 1.25rem; margin: 0; }  /* page title */
+h2 { font-size: 1rem; margin: 0 0 0.75rem; }  /* card titles */
+
+main {
+  max-width: 1100px;  /* stop the content getting too wide on big screens */
+  margin: 1.5rem auto;  /* centre the content with space above and below */
+  padding: 0 1rem;  /* side spacing on small screens */
+  display: grid;  /* stack the sections vertically with a gap */
+  gap: 1rem;
+}
+
+.card {
+  background: var(--card);  /* white panel */
+  border: 1px solid var(--border);  /* thin outline */
+  border-radius: 10px;  /* rounded corners */
+  padding: 1rem 1.25rem;  /* inner spacing */
+}
+
+.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }  /* summary narrow, table wide */
+.wide { min-width: 0; }  /* allows the table to shrink instead of overflowing */
+
+form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }  /* fields flow onto new lines when space runs out */
+
+label {
+  display: flex;  /* stack the label text above the input */
+  flex-direction: column;
+  gap: 0.25rem;  /* space between label text and input */
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+input, select, button {
+  font: inherit;  /* same font as the page */
+  padding: 0.45rem 0.6rem;  /* comfortable click area */
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+button {
+  background: var(--accent);  /* blue by default */
+  color: #fff;  /* white text */
+  border: none;
+  cursor: pointer;  /* hand cursor on hover */
+}
+button:hover { filter: brightness(0.95); }  /* a slight darkening on hover */
+button.danger { background: var(--danger); padding: 0.25rem 0.6rem; }  /* smaller red button for delete */
+
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }  /* title left, filter right */
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }  /* full width, no gaps between cells */
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); }  /* rows separated by lines */
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }  /* money lines up in columns */
+
+.total { font-weight: 600; margin: 0.75rem 0 0; text-align: right; }  /* bold total under each panel */
+
+#summary { list-style: none; padding: 0; margin: 0; }  /* plain list without bullets */
+#summary li { display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }  /* name left, amount right */
+
+.error {
+  background: #fee2e2;  /* light red background */
+  color: #991b1b;  /* dark red text */
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  margin: 0;
+}
+
+@media (max-width: 760px) {  /* on narrow screens, stack the summary above the table */
+  .grid { grid-template-columns: 1fr; }
+}
