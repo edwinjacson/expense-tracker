@@ -6,36 +6,40 @@
 #   DOCKERHUB_USERNAME  your Docker Hub user name (edwinjacson)
 #   DOCKERHUB_TOKEN     a Docker Hub access token with Read & Write scope (not your password)
 
-name: Python application
+name: Python application  # the name shown in the GitHub Actions tab
 
-on:
+on:  # the events that start this workflow
   push:
-    branches: [ "main" ]
-    tags: [ "v*" ]
+    branches: [ "main" ]  # every push to main: test, then publish the image
+    tags: [ "v*" ]  # pushing a version tag such as v1.1.0: test, then publish the versioned image
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main" ]  # pull requests into main: test and build the image, but never push it
   workflow_dispatch:  # lets you run it by hand from the Actions tab
 
 permissions:
-  contents: read
+  contents: read  # the workflow can only read the repo, which limits damage if a step is compromised
 
-env:
-  IMAGE_NAME: edwinjacson/expense-tracker
+env:  # variables shared by every job; read below as ${{ env.IMAGE_NAME }}
+  IMAGE_NAME: edwinjacson/expense-tracker  # Docker Hub repository: <user>/<repo>
 
 jobs:
+  # Job 1: check the code. If it fails, the docker job below never runs.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # a fresh Linux virtual machine provided by GitHub for each run
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4  # download this repository's code onto the machine
     - name: Set up Python 3.10
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v5  # install Python; 3.10 is the oldest version pyproject.toml allows
       with:
         python-version: "3.10"
     - name: Install dependencies
       run: |
+        # upgrade pip itself first, to avoid old-installer bugs
         python -m pip install --upgrade pip
+        # flake8 is the linter, pytest runs the tests; the app needs no other packages
         pip install flake8 pytest
+        # install extra requirements only if the project adds a requirements.txt later
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
     - name: Lint with flake8
       run: |
@@ -45,21 +49,34 @@ jobs:
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest
       run: |
+        # run every test in tests/ (configured in pyproject.toml); any failure fails the job
         pytest
 
+  # Job 2: build the Docker image and publish it to Docker Hub.
   docker:
     needs: test  # only build and publish an image whose tests passed
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4  # each job runs on its own machine, so download the code again
 
+    # Pull the version (e.g. 1.0.0) out of pyproject.toml so the image tag matches the app version.
+    # grep finds the `version = "..."` line, sed keeps only the text between the quotes,
+    # and writing "version=..." to $GITHUB_OUTPUT makes it available as steps.version.outputs.version.
     - name: Read version from pyproject.toml
-      id: version
+      id: version  # the id later steps use to read this step's output
       run: echo "version=$(grep -m1 -E '^version\s*=' pyproject.toml | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
 
+    # Work out which tags and labels to give the image, based on what started the run.
+    # Tag rules (one per line in `tags` below; a rule that does not apply to this run is skipped):
+    #   type=raw <version>  -> e.g. 1.0.0, only on pushes to main (enable={{is_default_branch}})
+    #   type=raw latest     -> latest, only on pushes to main
+    #   type=semver {{version}}         -> on a v1.2.3 git tag: 1.2.3
+    #   type=semver {{major}}.{{minor}} -> on a v1.2.3 git tag: 1.2 (always points at the newest 1.2.x)
+    #   type=sha            -> sha-<short commit id>, on every run, so any image can be traced to its commit
+    # It also creates the standard OCI labels (source repo, commit, creation time).
     - name: Docker metadata (tags and labels)
-      id: meta
+      id: meta  # later steps read steps.meta.outputs.tags and steps.meta.outputs.labels
       uses: docker/metadata-action@v5
       with:
         images: ${{ env.IMAGE_NAME }}
@@ -70,27 +87,31 @@ jobs:
           type=semver,pattern={{major}}.{{minor}}
           type=sha,prefix=sha-
 
+    # QEMU emulates other CPU types, so this x86 (amd64) machine can also build the arm64 image
+    # (for Apple Silicon Macs, Raspberry Pi and AWS Graviton servers).
     - name: Set up QEMU (for arm64 builds)
       uses: docker/setup-qemu-action@v3
 
+    # Buildx is Docker's extended builder. It is needed for multi-platform builds and the GitHub cache.
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
 
+    # Skipped for pull requests: those never push, and forks cannot read the secrets anyway.
     - name: Log in to Docker Hub
       if: github.event_name != 'pull_request'
       uses: docker/login-action@v3
       with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
+        username: ${{ secrets.DOCKERHUB_USERNAME }}  # stored in GitHub secrets, never in this file
+        password: ${{ secrets.DOCKERHUB_TOKEN }}  # an access token, not your account password
 
     - name: Build and push
       uses: docker/build-push-action@v6
       with:
-        context: .
-        platforms: linux/amd64,linux/arm64
-        push: ${{ github.event_name != 'pull_request' }}
-        build-args: VERSION=${{ steps.version.outputs.version }}
-        tags: ${{ steps.meta.outputs.tags }}
-        labels: ${{ steps.meta.outputs.labels }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+        context: .  # build from the repository root, where the Dockerfile is (.dockerignore applies)
+        platforms: linux/amd64,linux/arm64  # one image that works on both Intel/AMD and ARM machines
+        push: ${{ github.event_name != 'pull_request' }}  # true for main and tags; false for pull requests (build only)
+        build-args: VERSION=${{ steps.version.outputs.version }}  # fills ARG VERSION in the Dockerfile (used in a label)
+        tags: ${{ steps.meta.outputs.tags }}  # the tags worked out by the metadata step
+        labels: ${{ steps.meta.outputs.labels }}  # the OCI labels worked out by the metadata step
+        cache-from: type=gha  # reuse layers from earlier runs, stored in GitHub's Actions cache
+        cache-to: type=gha,mode=max  # save every layer (mode=max, not just the final ones) for the next run

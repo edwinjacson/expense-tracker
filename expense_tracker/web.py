@@ -35,7 +35,7 @@ SECURITY_HEADERS: dict[str, str] = {  # headers added to every response
 
 
 class HTTPError(Exception):  # route code raises this to send a specific status code and message
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str) -> None:  # e.g. HTTPError(404, "not found")
         super().__init__(message)  # store the message in the standard exception slot as well
         self.status = status  # HTTP status code to send, e.g. 404
         self.message = message  # text returned to the browser inside a JSON error
@@ -44,7 +44,7 @@ class HTTPError(Exception):  # route code raises this to send a specific status 
 class ExpenseHTTPServer(ThreadingHTTPServer):  # a server that handles each request on its own thread
     daemon_threads = True  # worker threads do not keep the process alive when the server stops
 
-    def __init__(self, address: tuple[str, int], db_path: Path) -> None:
+    def __init__(self, address: tuple[str, int], db_path: Path) -> None:  # address is (host, port); db_path is the SQLite file
         super().__init__(address, ExpenseRequestHandler)  # bind the address and register the handler class
         self.db_path = db_path  # every handler reads this to know which database file to open
 
@@ -53,7 +53,7 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):  # handles one HTTP request
 
     # ---------- low-level response helpers ----------
 
-    def _send(self, status: int, body: bytes = b"", content_type: str | None = None) -> None:
+    def _send(self, status: int, body: bytes = b"", content_type: str | None = None) -> None:  # writes one complete HTTP response; every other helper ends here
         self.send_response(status)  # write the status line, e.g. HTTP/1.0 200 OK
         if status != HTTPStatus.NO_CONTENT:  # a 204 response must not carry a body or a length header
             self.send_header("Content-Type", content_type or "application/octet-stream")  # tell the browser what the bytes are
@@ -64,11 +64,11 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):  # handles one HTTP request
         if body:  # only write when there is something to send
             self.wfile.write(body)  # write the raw bytes to the socket
 
-    def _json(self, status: int, payload: Any) -> None:
+    def _json(self, status: int, payload: Any) -> None:  # sends a Python dict or list as a JSON response
         body = json.dumps(payload).encode("utf-8")  # turn the Python object into JSON bytes
         self._send(status, body, "application/json; charset=utf-8")  # send it as JSON
 
-    def _error(self, status: int, message: str) -> None:
+    def _error(self, status: int, message: str) -> None:  # sends an error response the UI can show to the user
         self._json(status, {"error": message})  # every error has the same shape: {"error": "..."}
 
     def log_message(self, format: str, *args: Any) -> None:  # override the default stderr logging to use our logger
@@ -88,7 +88,7 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):  # handles one HTTP request
             self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "internal server error")  # never leak internal details to the browser
 
     @contextmanager  # turns this generator into a `with self._service() as service:` block
-    def _service(self) -> Iterator[ExpenseService]:
+    def _service(self) -> Iterator[ExpenseService]:  # gives a route a service backed by its own database connection
         with ExpenseRepository(self.server.db_path) as repo:  # a new connection for this request only
             yield ExpenseService(repo)  # the route uses the service here; the connection closes afterwards
 
@@ -127,7 +127,7 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):  # handles one HTTP request
 
     # ---------- routing ----------
 
-    def _route_get(self, path: str, query: dict[str, list[str]]) -> None:
+    def _route_get(self, path: str, query: dict[str, list[str]]) -> None:  # picks the handler for a GET request by its path
         if path == "/":  # the home page
             return self._serve_static("index.html")
         if path.startswith("/static/"):  # UI assets such as app.js
@@ -142,16 +142,16 @@ class ExpenseRequestHandler(BaseHTTPRequestHandler):  # handles one HTTP request
             return self._summary(query)
         raise HTTPError(HTTPStatus.NOT_FOUND, "not found")  # nothing matched
 
-    def _route_post(self, path: str) -> None:
+    def _route_post(self, path: str) -> None:  # picks the handler for a POST request by its path
         if path == "/api/expenses":  # create a new expense
             return self._create_expense()
-        raise HTTPError(HTTPStatus.NOT_FOUND, "not found")
+        raise HTTPError(HTTPStatus.NOT_FOUND, "not found")  # any other POST path does not exist
 
-    def _route_delete(self, path: str) -> None:
+    def _route_delete(self, path: str) -> None:  # picks the handler for a DELETE request by its path
         prefix = "/api/expenses/"  # every delete targets one expense by id
-        if path.startswith(prefix):
+        if path.startswith(prefix):  # e.g. /api/expenses/7
             return self._delete_expense(path[len(prefix):])  # the rest of the path is the id text
-        raise HTTPError(HTTPStatus.NOT_FOUND, "not found")
+        raise HTTPError(HTTPStatus.NOT_FOUND, "not found")  # any other DELETE path does not exist
 
     # ---------- route implementations ----------
 

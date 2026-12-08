@@ -1,14 +1,31 @@
-# Files that should never be copied into the Docker build context
+# Files that should never be copied into the Docker build context.
+# The build context is everything Docker sends to the builder. Leaving files out makes builds
+# faster, keeps the image small, and stops secrets or personal data ending up inside it.
+# Comments must sit on their own lines: Docker does not support comments after an entry.
+
+# Version control: history and settings, not needed to run the app
 .git
 .gitignore
+
+# Python bytecode caches: rebuilt automatically, and they differ between machines
 **/__pycache__
 **/*.pyc
+
+# Test tooling and your local virtual environment: development only
 .pytest_cache
 .venv
 tests
+
+# Personal data: a local expenses database must never be baked into a public image
 *.db
+
+# Archives such as expense-tracker.zip: copies of the project, not part of it
 *.zip
+
+# macOS folder metadata
 .DS_Store
+
+# Files used to build, publish or describe the image, but not needed inside it
 docker-compose.yml
 scripts
 README.md
