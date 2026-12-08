@@ -18,3 +18,4 @@ expense-tracker = "expense_tracker.cli:main"  # runs main() from expense_tracker
 
 [tool.pytest.ini_options]  # pytest settings
 testpaths = ["tests"]  # look for tests only in the tests folder
+pythonpath = ["."]  # add the project root to sys.path so `import expense_tracker` works with plain `pytest`, not only `python -m pytest`
